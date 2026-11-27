@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Market Pulse - an educational Nifty 50 market dashboard.">
+  <title>Market Pulse | Nifty 50 Intelligence</title>
+
+  <!-- Chart.js is optional. The website has a simple offline chart fallback. -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root {
+      --bg: #090d14;
+      --panel: #121b28;
+      --panel-light: #172333;
+      --line: #28364a;
+      --text: #eaf0f8;
+      --muted: #93a2b7;
+      --orange: #ff783f;
+      --green: #24c995;
+      --red: #ff687d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 80% -10%, #1d2b40 0, transparent 35%), var(--bg);
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 14px;
+    }
+
+    button, input, select { font: inherit; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 14px 5%;
+      border-bottom: 1px solid var(--line);
+      background: rgba(9, 13, 20, .96);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand { font-size: 20px; font-weight: 800; letter-spacing: .5px; }
+    .brand span { color: var(--orange); }
+    .brand small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 9px;
+      letter-spacing: 2px;
+    }
+
+    nav { display: flex; flex-wrap: wrap; gap: 7px; }
+    nav button, .secondary-button {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 12px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    nav button:hover, nav button.active {
+      background: var(--panel-light);
+      color: var(--text);
+      border-color: var(--line);
+    }
+
+    main { width: min(1250px, 92%); margin: 30px auto; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .eyebrow { color: var(--orange); font-size: 10px; font-weight: 800; letter-spacing: 2px; }
+    .page-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+    h1 { margin: 6px 0; font-size: clamp(25px, 4vw, 32px); }
+    h2 { margin: 0 0 6px; font-size: 17px; }
+    p { line-height: 1.55; }
+    .muted { color: var(--muted); }
+    .small { font-size: 11px; }
+    .status, .tag {
+      display: inline-block;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 7px 10px;
+      color: var(--muted);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .panel {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(145deg, #151f2d, #101722);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .12);
+    }
+
+    .index-grid, .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+    .index-value { margin: 12px 0 4px; font-size: 28px; font-weight: 800; }
+    .change { font-weight: 700; }
+    .positive { color: var(--green); }
+    .negative { color: var(--red); }
+
+    .summary-card { min-height: 112px; }
+    .summary-card .stock-name { margin: 10px 0 4px; font-weight: 700; }
+    .summary-card .stock-value { color: var(--muted); font-size: 12px; }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(150px, .8fr)) auto;
+      gap: 10px;
+      margin: 18px 0 12px;
+    }
+    .control {
+      width: 100%;
+      min-height: 42px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      outline: none;
+      background: #0c1420;
+      color: var(--text);
+    }
+    .control:focus { border-color: var(--orange); }
+    .primary-button {
+      min-height: 42px;
+      padding: 10px 15px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--orange);
+      color: #1a100b;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .primary-button:hover { filter: brightness(1.08); }
+    .secondary-button { border-color: var(--line); background: #0c1420; }
+    .secondary-button:hover { color: var(--text); border-color: var(--orange); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 680px; }
+    th, td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: var(--muted); font-size: 11px; font-weight: 700; }
+    td { font-size: 13px; }
+    tbody tr:hover { background: rgba(255,255,255,.025); }
+    .symbol-button {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .symbol-button:hover { color: var(--orange); }
+    .table-actions { display: flex; gap: 7px; align-items: center; }
+    .mini-button {
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mini-button:hover { color: var(--text); border-color: var(--orange); }
+    .result-count { margin: 10px 0; color: var(--muted); font-size: 11px; }
+
+    .content-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; margin-top: 16px; }
+    .chart-box { position: relative; height: 280px; }
+    .chart-fallback {
+      display: none;
+      height: 100%;
+      min-height: 210px;
+      padding: 12px;
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .chart-fallback canvas { display: block; width: 100%; height: 170px; margin: 0 auto 8px; }
+    .news-list { display: grid; gap: 10px; }
+    .news-item { padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #0c1420; }
+    .news-item strong { display: block; line-height: 1.45; }
+    .news-item small { display: block; margin-top: 7px; color: var(--muted); }
+
+    .stock-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-top: 15px; }
+    .metric { padding: 12px; border-radius: 9px; background: #0c1420; }
+    .metric small { display: block; margin-bottom: 7px; color: var(--muted); font-size: 10px; }
+    .metric b { font-size: 14px; }
+    .detail-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+    .watch-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .watch-row:last-child { border-bottom: 0; }
+    .watch-row small { display: block; margin-top: 4px; color: var(--muted); }
+    .note { margin-top: 16px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .empty-state { padding: 25px 10px; text-align: center; color: var(--muted); }
+    footer {
+      width: min(1250px, 92%);
+      margin: 35px auto 0;
+      padding: 18px 0 25px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    @media (max-width: 850px) {
+      header { align-items: flex-start; flex-direction: column; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .content-grid { grid-template-columns: 1fr; }
+      .page-heading { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 560px) {
+      main { width: 94%; margin-top: 22px; }
+      .index-grid, .summary-grid { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: 1fr; }
+      .stock-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      nav { width: 100%; }
+      nav button { flex: 1; }
+      .detail-top { align-items: flex-start; flex-direction: column; }
+      .chart-box { height: 235px; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="brand">MARKET<span>PULSE</span><small>NIFTY 50 STUDENT DASHBOARD</small></div>
+    <nav aria-label="Main navigation">
+      <button class="active" data-tab="dashboard">Nifty 50</button>
+      <button data-tab="company">Stock detail</button>
+      <button data-tab="watchlist">Watchlist</button>
+      <button data-tab="news">Newsroom</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- =========================================================
+         PART 1: UI / TABLE / FILTERS
+         Team Member 1: page layout, stock table, search, sector filter,
+         sorting, and top gainers / top losers summary cards.
+         ========================================================= -->
+    <section id="dashboard" class="section active">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">MARKET OVERVIEW</div>
+          <h1>Nifty 50 market snapshot</h1>
+          <div class="muted">Explore the companies that make up India's headline index.</div>
+        </div>
+        <span class="status">● Educational demo data · Not live prices</span>
+      </div>
+
+      <div class="index-grid">
+        <article class="panel">
+          <div class="muted">NIFTY 50 <span class="tag">NSE INDEX</span></div>
+          <div class="index-value">24,850.35</div>
+          <div class="change positive">▲ 186.40 (0.76%)</div>
+          <div class="note">Illustrative index value for the project demonstration.</div>
+        </article>
+        <article class="panel">
+          <div class="muted">MARKET PARTICIPATION</div>
+          <div class="index-value" id="marketBreadth">--</div>
+          <div class="muted small" id="breadthNote">Calculating advancing and declining shares</div>
+          <div class="note">Based on the sample daily percentage changes shown below.</div>
+        </article>
+      </div>
+
+      <div class="summary-grid">
+        <article class="panel summary-card">
+          <div class="eyebrow">TOP GAINER</div>
+          <div class="stock-name" id="topGainerName">Loading...</div>
+          <div class="change positive" id="topGainerChange">--</div>
+          <div class="stock-value" id="topGainerPrice"></div>
+        </article>
+        <article class="panel summary-card">
+          <div class="eyebrow">TOP LOSER</div>
+          <div class="stock-name" id="topLoserName">Loading...</div>
+          <div class="change negative" id="topLoserChange">--</div>
+          <div class="stock-value" id="topLoserPrice"></div>
+        </article>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <div class="page-heading" style="margin-bottom:8px">
+          <div>
+            <h2>Nifty 50 companies</h2>
+            <div class="muted small">Search by company name or NSE symbol. Select a company to view its detail.</div>
+          </div>
+          <span class="tag" id="companyTotal">50 companies</span>
+        </div>
+
+        <div class="toolbar">
+          <input class="control" id="stockSearch" type="search" placeholder="Search symbol or company name..." aria-label="Search stocks">
+          <select class="control" id="sectorFilter" aria-label="Filter by sector">
+            <option value="">All sectors</option>
+          </select>
+          <select class="control" id="sortBy" aria-label="Sort companies">
+            <option value="default">Sort: Default order</option>
+            <option value="price-high">Price: High to low</option>
+            <option value="price-low">Price: Low to high</option>
+            <option value="change-high">Change %: High to low</option>
+            <option value="change-low">Change %: Low to high</option>
+          </select>
+          <button class="secondary-button" id="resetFilters" type="button">Reset filters</button>
+        </div>
+
+        <div class="result-count" id="resultCount">Showing 50 of 50 companies</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Company / Symbol</th>
+                <th>Sector</th>
+                <th>Price (₹)</th>
+                <th>Change %</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody"></tbody>
+          </table>
+        </div>
+        <p class="note">Prices and percentage changes are illustrative sample values, not real-time NSE market data. The constituent list is a learning dataset; verify the official Nifty 50 list before treating it as current.</p>
+      </div>
+
+      <div class="content-grid">
+        <article class="panel">
+          <h2>Illustrative Nifty 50 trend</h2>
+          <div class="muted small" style="margin-bottom:14px">Sample five-session index movement</div>
+          <div class="chart-box">
+            <canvas id="marketChart" aria-label="Illustrative Nifty 50 trend chart"></canvas>
+            <div class="chart-fallback" id="marketChartFallback">
+              <canvas id="marketFallbackCanvas"></canvas>
+              <strong>Offline chart view</strong>
+              <div class="small">Chart.js could not load. A simple local drawing is shown instead.</div>
+            </div>
+          </div>
+        </article>
+        <article class="panel">
+          <h2>Market headlines</h2>
+          <div class="muted small" style="margin:5px 0 14px">Sample headlines for the project layout</div>
+          <div class="news-list" id="dashboardNews"></div>
+        </article>
+      </div>
+    </section>
+
+    <section id="company" class="section">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">STOCK INTELLIGENCE</div>
+          <h1>Stock detail</h1>
+          <div class="muted">A simple look at a company's sample price history and average.</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="detail-top">
+          <div>
+            <div class="muted" id="detailName">Tata Consultancy Services</div>
+            <h2 id="detailSymbol" style="font-size:25px;margin-top:7px">TCS · NSE</h2>
+          </div>
+          <button class="primary-button" id="addWatchButton" type="button">＋ Add to watchlist</button>
+        </div>
+        <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-top:12px">
+          <span class="index-value" id="detailPrice">₹3,842.50</span>
+          <span class="change positive" id="detailChange">▲ 0.74%</span>
+        </div>
+        <div class="stock-meta">
+          <div class="metric"><small>Previous close</small><b id="detailPrevious">--</b></div>
+          <div class="metric"><small>Day high</small><b id="detailHigh">--</b></div>
+          <div class="metric"><small>Day low</small><b id="detailLow">--</b></div>
+          <div class="metric"><small>Sector</small><b id="detailSector">--</b></div>
+        </div>
+        <div style="margin-top:25px">
+          <h2>Five-session price history</h2>
+          <div class="muted small" style="margin:5px 0 12px">The five sample closing prices are used to calculate the simple average.</div>
+          <div class="chart-box">
+            <canvas id="companyChart" aria-label="Five-session stock price chart"></canvas>
+            <div class="chart-fallback" id="companyChartFallback">
+              <canvas id="companyFallbackCanvas"></canvas>
+              <strong>Offline chart view</strong>
+              <div class="small">Chart.js could not load. A simple local drawing is shown instead.</div>
+            </div>
+          </div>
+        </div>
+        <div class="stock-meta">
+          <div class="metric"><small>5-day average</small><b id="fiveDayAverage">--</b></div>
+          <div class="metric"><small>Daily change</small><b id="detailPercent">--</b></div>
+          <div class="metric"><small>5-day closing prices</small><b id="historyValues">--</b></div>
+          <div class="metric"><small>Price vs average</small><b id="averagePosition">--</b></div>
+        </div>
+        <p class="note" id="detailNote">This is a descriptive learning example, not a trading recommendation.</p>
+      </div>
+    </section>
+
+    <section id="watchlist" class="section">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">PERSONAL TRACKER</div>
+          <h1>My watchlist</h1>
+          <div class="muted">Save companies you want to follow in this browser.</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div id="watchlistItems"></div>
+        <p class="note">The watchlist is saved in your browser using localStorage. It does not sync to another device or browser.</p>
+      </div>
+    </section>
+
+    <section id="news" class="section">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">NEWSROOM</div>
+          <h1>Market headlines</h1>
+          <div class="muted">A sample layout showing how financial headlines could appear.</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="news-list" id="allNews"></div>
+        <p class="note">These are demonstration headlines, not current news. A live news service would need a suitable news data provider.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    MARKET PULSE · First-year student project · Educational demonstration only.
+    Market prices and headlines are sample data and must not be used for investment decisions.
+  </footer>
+
+  <script>
+    /* =========================================================
+       PART 3: NIFTY 50 DATA / LOCALSTORAGE WATCHLIST
+       Team Member 3: company dataset, five sample closing prices,
+       watchlist storage, and watchlist rendering.
+       All price values and changes below are fictional demo values.
+       ========================================================= */
+
+    // Each stock has a symbol, company name, sector, sample price,
+    // sample daily percentage change, and five sample closing prices.
+    const stocks = [
+      { symbol: "ADANIENT", name: "Adani Enterprises", sector: "Metals & Mining", price: 2468.50, change: 0.82, history: [2415, 2430, 2422, 2448, 2468.50] },
+      { symbol: "ADANIPORTS", name: "Adani Ports and SEZ", sector: "Infrastructure", price: 1382.20, change: 1.14, history: [1340, 1352, 1360, 1367, 1382.20] },
+      { symbol: "APOLLOHOSP", name: "Apollo Hospitals", sector: "Healthcare", price: 7125.00, change: -0.42, history: [7180, 7160, 7205, 7155, 7125] },
+      { symbol: "ASIANPAINT", name: "Asian Paints", sector: "Consumer Goods", price: 2385.60, change: -1.08, history: [2450, 2432, 2410, 2412, 2385.60] },
+      { symbol: "AXISBANK", name: "Axis Bank", sector: "Banking", price: 1186.40, change: 0.56, history: [1160, 1172, 1170, 1180, 1186.40] },
+      { symbol: "BAJAJ-AUTO", name: "Bajaj Auto", sector: "Automobile", price: 9140.00, change: 1.32, history: [8920, 8990, 9015, 9020, 9140] },
+      { symbol: "BAJFINANCE", name: "Bajaj Finance", sector: "Financial Services", price: 7425.30, change: -0.35, history: [7500, 7460, 7488, 7450, 7425.30] },
+      { symbol: "BAJAJFINSV", name: "Bajaj Finserv", sector: "Financial Services", price: 1682.70, change: 0.48, history: [1640, 1655, 1660, 1674, 1682.70] },
+      { symbol: "BEL", name: "Bharat Electronics", sector: "Defence", price: 312.80, change: 2.15, history: [298, 301, 305, 306, 312.80] },
+      { symbol: "BHARTIARTL", name: "Bharti Airtel", sector: "Telecom", price: 1845.50, change: 0.91, history: [1798, 1810, 1815, 1829, 1845.50] },
+      { symbol: "CIPLA", name: "Cipla", sector: "Pharmaceuticals", price: 1518.60, change: -0.18, history: [1530, 1525, 1534, 1521, 1518.60] },
+      { symbol: "COALINDIA", name: "Coal India", sector: "Energy", price: 425.10, change: 1.76, history: [409, 412, 415, 418, 425.10] },
+      { symbol: "DRREDDY", name: "Dr. Reddy's Laboratories", sector: "Pharmaceuticals", price: 1268.40, change: -0.64, history: [1295, 1288, 1282, 1276, 1268.40] },
+      { symbol: "EICHERMOT", name: "Eicher Motors", sector: "Automobile", price: 5280.00, change: 0.73, history: [5150, 5180, 5200, 5240, 5280] },
+      { symbol: "ETERNAL", name: "Eternal", sector: "Consumer Services", price: 286.30, change: 1.05, history: [275, 278, 280, 283, 286.30] },
+      { symbol: "GRASIM", name: "Grasim Industries", sector: "Cement", price: 2745.80, change: -0.22, history: [2770, 2762, 2755, 2752, 2745.80] },
+      { symbol: "HCLTECH", name: "HCL Technologies", sector: "Information Technology", price: 1688.20, change: 1.24, history: [1625, 1640, 1650, 1668, 1688.20] },
+      { symbol: "HDFCBANK", name: "HDFC Bank", sector: "Banking", price: 1768.40, change: 0.55, history: [1738, 1746, 1751, 1759, 1768.40] },
+      { symbol: "HDFCLIFE", name: "HDFC Life Insurance", sector: "Insurance", price: 692.50, change: -0.31, history: [705, 701, 699, 695, 692.50] },
+      { symbol: "HEROMOTOCO", name: "Hero MotoCorp", sector: "Automobile", price: 5480.00, change: 0.68, history: [5320, 5360, 5390, 5440, 5480] },
+      { symbol: "HINDALCO", name: "Hindalco Industries", sector: "Metals & Mining", price: 682.40, change: 1.42, history: [650, 658, 665, 673, 682.40] },
+      { symbol: "HINDUNILVR", name: "Hindustan Unilever", sector: "Consumer Goods", price: 2462.00, change: -0.57, history: [2505, 2490, 2482, 2476, 2462] },
+      { symbol: "ICICIBANK", name: "ICICI Bank", sector: "Banking", price: 1328.70, change: 0.87, history: [1288, 1300, 1308, 1317, 1328.70] },
+      { symbol: "INFY", name: "Infosys", sector: "Information Technology", price: 1622.30, change: 0.88, history: [1588, 1599, 1607, 1608, 1622.30] },
+      { symbol: "ITC", name: "ITC", sector: "Consumer Goods", price: 438.60, change: 0.24, history: [430, 432, 434, 437, 438.60] },
+      { symbol: "JIOFIN", name: "Jio Financial Services", sector: "Financial Services", price: 318.40, change: 1.61, history: [300, 304, 308, 313, 318.40] },
+      { symbol: "JSWSTEEL", name: "JSW Steel", sector: "Metals & Mining", price: 982.50, change: -0.46, history: [1005, 1000, 995, 987, 982.50] },
+      { symbol: "KOTAKBANK", name: "Kotak Mahindra Bank", sector: "Banking", price: 1842.10, change: 0.39, history: [1800, 1812, 1825, 1835, 1842.10] },
+      { symbol: "LT", name: "Larsen & Toubro", sector: "Infrastructure", price: 3625.00, change: 1.18, history: [3500, 3530, 3560, 3588, 3625] },
+      { symbol: "LTIM", name: "LTIMindtree", sector: "Information Technology", price: 5485.00, change: -0.73, history: [5620, 5590, 5550, 5525, 5485] },
+      { symbol: "M&M", name: "Mahindra & Mahindra", sector: "Automobile", price: 2945.70, change: 1.37, history: [2820, 2850, 2870, 2905, 2945.70] },
+      { symbol: "MARUTI", name: "Maruti Suzuki India", sector: "Automobile", price: 12480.00, change: 0.62, history: [12150, 12220, 12280, 12380, 12480] },
+      { symbol: "NESTLEIND", name: "Nestle India", sector: "Consumer Goods", price: 2248.50, change: -0.16, history: [2280, 2270, 2265, 2252, 2248.50] },
+      { symbol: "NTPC", name: "NTPC", sector: "Energy", price: 352.40, change: 0.94, history: [340, 343, 346, 349, 352.40] },
+      { symbol: "ONGC", name: "Oil & Natural Gas Corporation", sector: "Energy", price: 268.20, change: -0.28, history: [274, 272, 271, 269, 268.20] },
+      { symbol: "POWERGRID", name: "Power Grid Corporation", sector: "Utilities", price: 318.75, change: 0.51, history: [310, 312, 314, 316, 318.75] },
+      { symbol: "RELIANCE", name: "Reliance Industries", sector: "Energy", price: 1284.60, change: -0.64, history: [1305, 1298, 1290, 1292, 1284.60] },
+      { symbol: "SBILIFE", name: "SBI Life Insurance", sector: "Insurance", price: 1492.30, change: 0.44, history: [1455, 1462, 1470, 1480, 1492.30] },
+      { symbol: "SBIN", name: "State Bank of India", sector: "Banking", price: 812.50, change: 1.08, history: [785, 790, 798, 804, 812.50] },
+      { symbol: "SHRIRAMFIN", name: "Shriram Finance", sector: "Financial Services", price: 2865.00, change: -0.39, history: [2920, 2905, 2890, 2878, 2865] },
+      { symbol: "SUNPHARMA", name: "Sun Pharmaceutical Industries", sector: "Pharmaceuticals", price: 1768.00, change: 0.79, history: [1710, 1725, 1738, 1750, 1768] },
+      { symbol: "TATACONSUM", name: "Tata Consumer Products", sector: "Consumer Goods", price: 1125.40, change: 0.32, history: [1095, 1102, 1110, 1118, 1125.40] },
+      { symbol: "TATAMOTORS", name: "Tata Motors", sector: "Automobile", price: 684.20, change: -0.91, history: [710, 704, 699, 691, 684.20] },
+      { symbol: "TATASTEEL", name: "Tata Steel", sector: "Metals & Mining", price: 148.65, change: 1.55, history: [141, 143, 144, 146, 148.65] },
+      { symbol: "TCS", name: "Tata Consultancy Services", sector: "Information Technology", price: 3842.50, change: 0.74, history: [3780, 3794, 3810, 3814, 3842.50] },
+      { symbol: "TECHM", name: "Tech Mahindra", sector: "Information Technology", price: 1695.20, change: -0.52, history: [1730, 1720, 1712, 1704, 1695.20] },
+      { symbol: "TITAN", name: "Titan Company", sector: "Consumer Goods", price: 3425.00, change: 0.66, history: [3330, 3350, 3375, 3400, 3425] },
+      { symbol: "TRENT", name: "Trent", sector: "Consumer Services", price: 6125.00, change: 1.83, history: [5850, 5920, 5980, 6020, 6125] },
+      { symbol: "ULTRACEMCO", name: "UltraTech Cement", sector: "Cement", price: 11240.00, change: -0.25, history: [11400, 11360, 11320, 11280, 11240] },
+      { symbol: "WIPRO", name: "Wipro", sector: "Information Technology", price: 286.40, change: 0.21, history: [280, 282, 283, 285, 286.40] }
+    ];
+
+    const sampleNews = [
+      ["Investors track banking and technology shares", "Market Desk · Sample headline"],
+      ["Large-cap companies remain in focus during earnings season", "Company Watch · Sample headline"],
+      ["Traders monitor global cues and domestic market breadth", "Market Brief · Sample headline"],
+      ["A beginner's guide to reading daily percentage changes", "Learning Desk · Educational item"]
+    ];
+
+    const WATCHLIST_KEY = "marketPulseNiftyWatchlist";
+    let selectedStock = stocks.find(stock => stock.symbol === "TCS");
+    let marketChart = null;
+    let companyChart = null;
+
+    function formatPrice(value) {
+      return "₹" + value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getWatchlist() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || "[]");
+        return Array.isArray(saved) ? saved.filter(symbol => stocks.some(stock => stock.symbol === symbol)) : [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function saveWatchlist(symbols) {
+      try {
+        localStorage.setItem(WATCHLIST_KEY, JSON.stringify(symbols));
+      } catch (error) {
+        alert("Your browser could not save the watchlist. Check its storage settings.");
+      }
+      renderWatchlist();
+      renderStockTable();
+    }
+
+    function addToWatchlist(symbol) {
+      const list = getWatchlist();
+      if (!list.includes(symbol)) {
+        list.push(symbol);
+        saveWatchlist(list);
+      }
+    }
+
+    function removeFromWatchlist(symbol) {
+      saveWatchlist(getWatchlist().filter(item => item !== symbol));
+    }
+
+    function renderWatchlist() {
+      const container = document.getElementById("watchlistItems");
+      const list = getWatchlist();
+
+      if (list.length === 0) {
+        container.innerHTML = '<div class="empty-state">Your watchlist is empty. Use the Add button beside a stock to save it here.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(symbol => {
+        const stock = stocks.find(item => item.symbol === symbol);
+        const changeClass = stock.change >= 0 ? "positive" : "negative";
+        const sign = stock.change >= 0 ? "+" : "";
+        return `
+          <div class="watch-row">
+            <div>
+              <strong>${stock.symbol}</strong>
+              <small>${stock.name}</small>
+            </div>
+            <div style="text-align:right">
+              <strong>${formatPrice(stock.price)}</strong>
+              <small class="${changeClass}">${sign}${stock.change.toFixed(2)}%</small>
+            </div>
+            <button class="mini-button" data-remove-watch="${stock.symbol}" type="button">Remove</button>
+          </div>`;
+      }).join("");
+    }
+
+    /* =========================================================
+       PART 2: STOCK DETAIL / 5-DAY AVG / CHART
+       Team Member 2: selected company details, average calculation,
+       Chart.js line charts, and the offline canvas fallback.
+       ========================================================= */
+
+    function calculateFiveDayAverage(history) {
+      const total = history.reduce((sum, closingPrice) => sum + closingPrice, 0);
+      return total / history.length;
+    }
+
+    function showStockDetail(symbol) {
+      const stock = stocks.find(item => item.symbol === symbol);
+      if (!stock) return;
+
+      selectedStock = stock;
+      const average = calculateFiveDayAverage(stock.history);
+      const previousClose = stock.price / (1 + stock.change / 100);
+      const changeClass = stock.change >= 0 ? "positive" : "negative";
+      const sign = stock.change >= 0 ? "+" : "";
+
+      document.getElementById("detailName").textContent = stock.name;
+      document.getElementById("detailSymbol").textContent = stock.symbol + " · NSE";
+      document.getElementById("detailPrice").textContent = formatPrice(stock.price);
+      document.getElementById("detailChange").className = "change " + changeClass;
+      document.getElementById("detailChange").textContent = sign + stock.change.toFixed(2) + "% today";
+      document.getElementById("detailPrevious").textContent = formatPrice(previousClose);
+      document.getElementById("detailHigh").textContent = formatPrice(Math.max(...stock.history));
+      document.getElementById("detailLow").textContent = formatPrice(Math.min(...stock.history));
+      document.getElementById("detailSector").textContent = stock.sector;
+      document.getElementById("fiveDayAverage").textContent = formatPrice(average);
+      document.getElementById("detailPercent").textContent = sign + stock.change.toFixed(2) + "%";
+      document.getElementById("historyValues").textContent = stock.history.map(value => value.toFixed(0)).join(" · ");
+      document.getElementById("averagePosition").textContent = stock.price >= average ? "Above average" : "Below average";
+      document.getElementById("detailNote").textContent =
+        stock.symbol + " is currently " + (stock.price >= average ? "above" : "below") +
+        " its five-day sample average. This is a basic calculation, not a buy or sell signal.";
+
+      updateCompanyChart(stock);
+      showTab("company");
+    }
+
+    function makeChartConfig(labels, values, label) {
+      return {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [{
+            label: label,
+            data: values,
+            borderColor: "#ff783f",
+            backgroundColor: "rgba(255, 120, 63, 0.12)",
+            fill: true,
+            tension: 0.3,
+            pointRadius: 3,
+            pointBackgroundColor: "#ff783f"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: "#93a2b7" } },
+            y: { grid: { color: "#28364a" }, ticks: { color: "#93a2b7" } }
+          }
+        }
+      };
+    }
+
+    // This small canvas drawing works without Chart.js or an internet connection.
+    function drawOfflineLine(canvasId, values) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+
+      const width = Math.max(canvas.clientWidth, 260);
+      const height = 170;
+      const pixelRatio = window.devicePixelRatio || 1;
+      canvas.width = width * pixelRatio;
+      canvas.height = height * pixelRatio;
+
+      const context = canvas.getContext("2d");
+      context.scale(pixelRatio, pixelRatio);
+      context.clearRect(0, 0, width, height);
+
+      const padding = 18;
+      const minValue = Math.min(...values);
+      const maxValue = Math.max(...values);
+      const range = maxValue - minValue || 1;
+      const points = values.map((value, index) => ({
+        x: padding + index * (width - padding * 2) / Math.max(values.length - 1, 1),
+        y: height - padding - ((value - minValue) / range) * (height - padding * 2)
+      }));
+
+      context.strokeStyle = "#28364a";
+      context.lineWidth = 1;
+      for (let line = 0; line < 4; line++) {
+        const y = padding + line * (height - padding * 2) / 3;
+        context.beginPath();
+        context.moveTo(padding, y);
+        context.lineTo(width - padding, y);
+        context.stroke();
+      }
+
+      context.strokeStyle = "#ff783f";
+      context.lineWidth = 3;
+      context.beginPath();
+      points.forEach((point, index) => {
+        if (index === 0) context.moveTo(point.x, point.y);
+        else context.lineTo(point.x, point.y);
+      });
+      context.stroke();
+
+      points.forEach(point => {
+        context.fillStyle = "#ff783f";
+        context.beginPath();
+        context.arc(point.x, point.y, 3.5, 0, Math.PI * 2);
+        context.fill();
+      });
+    }
+
+    function showOfflineFallback(chartCanvasId, fallbackId, fallbackCanvasId, values) {
+      const chartCanvas = document.getElementById(chartCanvasId);
+      const fallback = document.getElementById(fallbackId);
+      if (chartCanvas) chartCanvas.style.display = "none";
+      if (fallback) fallback.style.display = "block";
+      drawOfflineLine(fallbackCanvasId, values);
+    }
+
+    function createCharts() {
+      const marketValues = [24420, 24510, 24480, 24620, 24850];
+      if (typeof Chart === "undefined") {
+        showOfflineFallback("marketChart", "marketChartFallback", "marketFallbackCanvas", marketValues);
+        showOfflineFallback("companyChart", "companyChartFallback", "companyFallbackCanvas", selectedStock.history);
+        return;
+      }
+
+      marketChart = new Chart(
+        document.getElementById("marketChart"),
+        makeChartConfig(["Mon", "Tue", "Wed", "Thu", "Fri"], marketValues, "Nifty 50")
+      );
+      companyChart = new Chart(
+        document.getElementById("companyChart"),
+        makeChartConfig(["Day 1", "Day 2", "Day 3", "Day 4", "Day 5"], selectedStock.history, selectedStock.symbol)
+      );
+    }
+
+    function updateCompanyChart(stock) {
+      if (companyChart) {
+        companyChart.data.datasets[0].data = stock.history;
+        companyChart.data.datasets[0].label = stock.symbol;
+        companyChart.update();
+      } else {
+        showOfflineFallback("companyChart", "companyChartFallback", "companyFallbackCanvas", stock.history);
+      }
+    }
+
+    /* =========================================================
+       PART 1 CONTINUED: TABLE / FILTERS / SORTING
+       Team Member 1: filter controls and table event handling.
+       ========================================================= */
+
+    function populateSectorFilter() {
+      const sectors = [...new Set(stocks.map(stock => stock.sector))].sort();
+      const select = document.getElementById("sectorFilter");
+      sectors.forEach(sector => {
+        const option = document.createElement("option");
+        option.value = sector;
+        option.textContent = sector;
+        select.appendChild(option);
+      });
+    }
+
+    function getVisibleStocks() {
+      const searchText = document.getElementById("stockSearch").value.trim().toLowerCase();
+      const selectedSector = document.getElementById("sectorFilter").value;
+      const sortOption = document.getElementById("sortBy").value;
+
+      let result = stocks.filter(stock => {
+        const matchesSearch = stock.symbol.toLowerCase().includes(searchText) ||
+          stock.name.toLowerCase().includes(searchText);
+        const matchesSector = !selectedSector || stock.sector === selectedSector;
+        return matchesSearch && matchesSector;
+      });
+
+      if (sortOption === "price-high") result.sort((a, b) => b.price - a.price);
+      if (sortOption === "price-low") result.sort((a, b) => a.price - b.price);
+      if (sortOption === "change-high") result.sort((a, b) => b.change - a.change);
+      if (sortOption === "change-low") result.sort((a, b) => a.change - b.change);
+
+      return result;
+    }
+
+    function renderStockTable() {
+      const visibleStocks = getVisibleStocks();
+      const watchlist = getWatchlist();
+      const body = document.getElementById("stockTableBody");
+
+      document.getElementById("resultCount").textContent =
+        "Showing " + visibleStocks.length + " of " + stocks.length + " companies";
+
+      if (visibleStocks.length === 0) {
+        body.innerHTML = '<tr><td colspan="5" class="empty-state">No companies match your search. Try another name or reset the filters.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = visibleStocks.map(stock => {
+        const changeClass = stock.change >= 0 ? "positive" : "negative";
+        const sign = stock.change >= 0 ? "+" : "";
+        const saved = watchlist.includes(stock.symbol);
+
+        return `
+          <tr>
+            <td>
+              <button class="symbol-button" data-open-stock="${stock.symbol}" type="button">${stock.symbol}</button>
+              <div class="muted small">${stock.name}</div>
+            </td>
+            <td>${stock.sector}</td>
+            <td>${formatPrice(stock.price)}</td>
+            <td class="${changeClass}">${sign}${stock.change.toFixed(2)}%</td>
+            <td>
+              <div class="table-actions">
+                <button class="mini-button" data-open-stock="${stock.symbol}" type="button">View</button>
+                <button class="mini-button" data-toggle-watch="${stock.symbol}" type="button">${saved ? "Saved ✓" : "+ Watch"}</button>
+              </div>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function renderTopMovers() {
+      const sorted = [...stocks].sort((a, b) => b.change - a.change);
+      const gainer = sorted[0];
+      const loser = sorted[sorted.length - 1];
+      const advancing = stocks.filter(stock => stock.change > 0).length;
+      const declining = stocks.filter(stock => stock.change < 0).length;
+
+      document.getElementById("topGainerName").textContent = gainer.symbol + " · " + gainer.name;
+      document.getElementById("topGainerChange").textContent = "+" + gainer.change.toFixed(2) + "%";
+      document.getElementById("topGainerPrice").textContent = formatPrice(gainer.price);
+
+      document.getElementById("topLoserName").textContent = loser.symbol + " · " + loser.name;
+      document.getElementById("topLoserChange").textContent = loser.change.toFixed(2) + "%";
+      document.getElementById("topLoserPrice").textContent = formatPrice(loser.price);
+
+      document.getElementById("marketBreadth").textContent = advancing + " Advancing / " + declining + " Declining";
+      document.getElementById("breadthNote").textContent = "Out of " + stocks.length + " sample companies";
+    }
+
+    function renderNews(containerId) {
+      document.getElementById(containerId).innerHTML = sampleNews.map(item => `
+        <article class="news-item">
+          <strong>${item[0]}</strong>
+          <small>${item[1]}</small>
+        </article>`).join("");
+    }
+
+    /* =========================================================
+       APP STARTUP / EVENT LISTENERS
+       Keeps the page behaviour in one easy-to-find place.
+       ========================================================= */
+
+    function showTab(tabName) {
+      document.querySelectorAll("nav button").forEach(button => {
+        button.classList.toggle("active", button.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".section").forEach(section => {
+        section.classList.toggle("active", section.id === tabName);
+      });
+      if (tabName === "watchlist") renderWatchlist();
+    }
+
+    document.querySelectorAll("nav button").forEach(button => {
+      button.addEventListener("click", () => showTab(button.dataset.tab));
+    });
+
+    document.getElementById("stockSearch").addEventListener("input", renderStockTable);
+    document.getElementById("sectorFilter").addEventListener("change", renderStockTable);
+    document.getElementById("sortBy").addEventListener("change", renderStockTable);
+
+    document.getElementById("resetFilters").addEventListener("click", () => {
+      document.getElementById("stockSearch").value = "";
+      document.getElementById("sectorFilter").value = "";
+      document.getElementById("sortBy").value = "default";
+      renderStockTable();
+    });
+
+    document.getElementById("stockTableBody").addEventListener("click", event => {
+      const openButton = event.target.closest("[data-open-stock]");
+      const watchButton = event.target.closest("[data-toggle-watch]");
+
+      if (openButton) {
+        showStockDetail(openButton.dataset.openStock);
+      }
+
+      if (watchButton) {
+        const symbol = watchButton.dataset.toggleWatch;
+        const list = getWatchlist();
+        if (list.includes(symbol)) {
+          saveWatchlist(list.filter(item => item !== symbol));
+        } else {
+          saveWatchlist([...list, symbol]);
+        }
+      }
+    });
+
+    document.getElementById("watchlistItems").addEventListener("click", event => {
+      const removeButton = event.target.closest("[data-remove-watch]");
+      if (removeButton) removeFromWatchlist(removeButton.dataset.removeWatch);
+    });
+
+    document.getElementById("addWatchButton").addEventListener("click", () => {
+      addToWatchlist(selectedStock.symbol);
+    });
+
+    populateSectorFilter();
+    renderTopMovers();
+    renderStockTable();
+    renderWatchlist();
+    renderNews("dashboardNews");
+    renderNews("allNews");
+    createCharts();
+  </script>
+</body>
+</html>
